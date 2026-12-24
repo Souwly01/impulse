@@ -628,6 +628,7 @@ run-launch = Gra + trainer
 run-attach = Podłącz
 run-start-game = Uruchom grę
 run-start-first = Uruchom grę, potem Podłącz
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } działa
 run-enter = Enter
 run-session = Sesja

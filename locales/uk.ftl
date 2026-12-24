@@ -611,6 +611,7 @@ run-launch = Гра + трейнер
 run-attach = Підключити
 run-start-game = Запустити гру
 run-start-first = Запустіть гру, потім натисніть «Підключити»
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } запущено
 run-enter = Enter
 run-session = Сесія

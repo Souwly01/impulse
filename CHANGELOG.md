@@ -14,6 +14,7 @@ The newest entry must match the version in `Cargo.toml`. A `-pre` build reads th
 
 - Impulse stays when a game opens a launcher first, like the Paradox one in Hearts of Iron IV, and attaches once you press Play there.
 - Opened beside a running game in its Proton prefix, Impulse attaches to that game. (#118)
+- A game that does not run there says how to attach to it: quit Impulse, start the game, then open Impulse beside it.
 - A trainer that has to launch the game itself says that this does not work on Linux. Its launch failed there and asked to close the game first.
 
 ## [0.15.0] - 2026-12-24

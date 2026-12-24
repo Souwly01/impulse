@@ -566,6 +566,7 @@ run-launch = लॉन्च + अटैच
 run-attach = अटैच करें
 run-start-game = गेम शुरू करें
 run-start-first = पहले गेम शुरू करें, फिर अटैच करें
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } चल रही है
 run-enter = Enter
 run-session = सेशन

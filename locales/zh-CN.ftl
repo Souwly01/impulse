@@ -528,6 +528,7 @@ run-launch = 启动 + 附加
 run-attach = 附加
 run-start-game = 启动游戏
 run-start-first = 请先启动游戏，再点击 附加
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } 正在运行
 run-enter = 进入
 run-session = 本次运行

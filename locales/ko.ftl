@@ -539,6 +539,7 @@ run-launch = 실행 + 연결
 run-attach = 연결
 run-start-game = 게임 시작
 run-start-first = 게임을 시작한 뒤 연결을 누르세요
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } 실행 중
 run-enter = Enter
 run-session = 세션

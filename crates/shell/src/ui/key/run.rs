@@ -23,6 +23,7 @@ pub const RUN_LAUNCH: Key = Key("run-launch");
 pub const RUN_ATTACH: Key = Key("run-attach");
 pub const RUN_START_GAME: Key = Key("run-start-game");
 pub const RUN_START_FIRST: Key = Key("run-start-first");
+pub const RUN_QUIT_FIRST: Key = Key("run-quit-first");
 pub const RUN_RUNNING: Key = Key("run-running");
 pub const RUN_ENTER: Key = Key("run-enter");
 pub const RUN_SESSION: Key = Key("run-session");

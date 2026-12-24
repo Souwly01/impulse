@@ -539,6 +539,7 @@ run-launch = Jalankan + hubungkan
 run-attach = Hubungkan
 run-start-game = Jalankan game
 run-start-first = Jalankan game, lalu tekan Hubungkan
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } sedang berjalan
 run-enter = Enter
 run-session = Sesi

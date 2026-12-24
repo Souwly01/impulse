@@ -528,6 +528,7 @@ run-launch = 起動 + アタッチ
 run-attach = アタッチ
 run-start-game = ゲームを起動
 run-start-first = ゲームを起動してから「アタッチ」を押してください
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } を実行中
 run-enter = ENTER
 run-session = セッション

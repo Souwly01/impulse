@@ -566,6 +566,7 @@ run-launch = Launch + attach
 run-attach = Attach
 run-start-game = Start game
 run-start-first = Start the game, then Attach
+run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } is running
 run-enter = Enter
 run-session = Session

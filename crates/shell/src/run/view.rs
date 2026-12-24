@@ -216,7 +216,11 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
             Some(dotted(tf(cx, key::RUN_RUNNING, &[("exe", Arg::Str(&exe))]), tk.color.success.ink))
         }
         (State::Starting(_) | State::Stopping, _) => None,
-        (State::Failed(_) | State::Idle, _) if runs.user_starts(game, cx) => Some(line(t(cx, key::RUN_START_FIRST), tk.color.text_2)),
+        (State::Failed(_) | State::Idle, _) if runs.user_starts(game, cx) => {
+            // Proton starts no game in a prefix Impulse is open in.
+            let first = if runs.apart(game) { key::RUN_QUIT_FIRST } else { key::RUN_START_FIRST };
+            Some(line(t(cx, first), tk.color.text_2))
+        }
         _ => Some(line(t(cx, key::RUN_IDLE), tk.color.text_3)),
     }
 }

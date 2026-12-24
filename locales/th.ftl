@@ -542,6 +542,7 @@ run-launch = เปิด + เชื่อม
 run-attach = เชื่อม
 run-start-game = เปิดเกม
 run-start-first = เปิดเกมก่อน แล้วกด เชื่อม
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } กำลังทำงานอยู่
 run-enter = เข้าเกม
 run-session = เซสชัน

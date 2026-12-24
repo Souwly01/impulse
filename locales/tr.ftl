@@ -566,6 +566,7 @@ run-launch = Oyun + trainer
 run-attach = Bağla
 run-start-game = Oyunu başlat
 run-start-first = Önce oyunu başlat, sonra Bağla'ya bas
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } çalışıyor
 run-enter = Enter
 run-session = Oturum

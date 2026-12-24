@@ -611,6 +611,7 @@ run-launch = Jugar + trainer
 run-attach = Conectar trainer
 run-start-game = Iniciar juego
 run-start-first = Inicia el juego y luego pulsa Conectar trainer
+# run-quit-first = Quit Impulse, start the game, then open Impulse beside it
 run-running = { $exe } está en ejecución
 run-enter = Enter
 run-session = Sesión
