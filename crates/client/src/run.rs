@@ -129,18 +129,21 @@ pub async fn start(site: Site, plan: Plan, mut stage: impl FnMut(Stage)) -> Resu
         _ if required && (running.is_some() || under_way) => return Err(Failure::new(FailureKind::Restart)),
         Some(process) => process,
         None if plan.launch == Launch::User => return Err(Failure::new(FailureKind::ExternalLaunch)),
+        None if under_way => {
+            log::info!("waiting for {} in {}", rule.target.image.as_deref().unwrap_or("any program"), rule.location.display());
+            // Its launcher may stay open for as long as the user likes.
+            agent::wait(&rule, Duration::MAX).await?.ok_or_else(|| Failure::new(FailureKind::NotRunning))?
+        }
         None => {
-            let mut started = false;
-            if !under_way {
-                let ready = prepared.before_start(&install.origin, &rule.location).await?;
-                stage(Stage::Launching);
-                let (origin, location, arguments) = (install.origin.clone(), rule.location.clone(), plan.launch_arguments);
-                // The launch call holds the stand-in until it returns, even when the run is dropped meanwhile.
-                let launched =
-                    unblock(move || launchers::start(&origin, &location, app.as_deref(), arguments.as_deref()).map(|on| (ready, on)));
-                (_ready, started) = launched.await?;
-                stage(Stage::WaitingForGame);
-            }
+            let ready = prepared.before_start(&install.origin, &rule.location).await?;
+            stage(Stage::Launching);
+            let (origin, location, arguments) = (install.origin.clone(), rule.location.clone(), plan.launch_arguments);
+            // The launch call holds the stand-in until it returns, even when the run is dropped meanwhile.
+            let launched =
+                unblock(move || launchers::start(&origin, &location, app.as_deref(), arguments.as_deref()).map(|on| (ready, on)));
+            let started;
+            (_ready, started) = launched.await?;
+            stage(Stage::WaitingForGame);
             let within = plan.launch_within.map_or(STARTED_WITHIN, |own| own.max(STARTED_WITHIN));
             // Its timeout says who was to start the game.
             let kind = if started { FailureKind::NotStarted } else { FailureKind::NotRunning };
