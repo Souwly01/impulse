@@ -6,6 +6,7 @@ pub const RUN_CONFLICT_TITLE: Key = Key("run-conflict-title");
 pub const RUN_CONFLICT_BODY: Key = Key("run-conflict-body");
 pub const RUN_INCOMPATIBLE: Key = Key("run-incompatible");
 pub const RUN_FIRST_ONLY: Key = Key("run-first-only");
+pub const RUN_NEEDS_LAUNCH: Key = Key("run-needs-launch");
 pub const RUN_SWITCHING: Key = Key("run-switching");
 pub const RUN_PREPARING: Key = Key("run-preparing");
 pub const RUN_LAUNCHING: Key = Key("run-launching");

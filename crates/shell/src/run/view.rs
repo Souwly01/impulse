@@ -204,6 +204,7 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
         match runs.blocked(listed, cx) {
             Some(Blocked::Incompatible) => return Some(line(t(cx, key::RUN_INCOMPATIBLE), tk.color.warning.ink)),
             Some(Blocked::MustStartFirst) => return Some(line(t(cx, key::RUN_FIRST_ONLY), tk.color.warning.ink)),
+            Some(Blocked::NoLauncher) => return Some(line(t(cx, key::RUN_NEEDS_LAUNCH), tk.color.warning.ink)),
             _ => {}
         }
     }

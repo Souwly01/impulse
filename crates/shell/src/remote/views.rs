@@ -264,7 +264,7 @@ fn blocked(reason: Blocked) -> Key {
         Blocked::Incompatible => key::RUN_INCOMPATIBLE,
         Blocked::MustStartFirst => key::RUN_FIRST_ONLY,
         Blocked::NotInstalled => key::REMOTE_START_NOT_INSTALLED,
-        Blocked::NotHosted => key::REMOTE_START_NOT_HOSTED,
+        Blocked::NoLauncher => key::RUN_NEEDS_LAUNCH,
         Blocked::NoTrainer => key::REMOTE_START_NO_TRAINER,
         Blocked::NotRunning => key::REMOTE_START_NOT_RUNNING,
     }

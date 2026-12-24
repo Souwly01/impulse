@@ -14,7 +14,8 @@ use super::Runs;
 pub enum Blocked {
     Busy,
     NotInstalled,
-    NotHosted,
+    /// Under Wine: what would start the game is out of reach.
+    NoLauncher,
     NoTrainer,
     NotRunning,
     Incompatible,
@@ -36,8 +37,9 @@ impl Runs {
         }
         let offer = game.offer().ok_or(Blocked::NoTrainer)?;
         let sheet = self.trainers.read(cx).current(game).ok_or(Blocked::NoTrainer)?;
-        if sheet.plan.launch == Launch::Required && self.apart(&game.id) {
-            return Err(Blocked::NotHosted);
+        // The game Impulse was started for too: it runs before its trainer is there.
+        if sheet.plan.launch == Launch::Required && client::wine() {
+            return Err(Blocked::NoLauncher);
         }
         let occupied = self.slots.iter().map(|slot| &slot.engine);
         self.engines.admit(&offer.engine, sheet.plan.launch, occupied).map_err(|reason| match reason {
@@ -53,7 +55,7 @@ impl Runs {
 
     /// The game list can queue a first start before its sheet loads, never a join.
     pub fn barred(&self, game: &Game) -> Option<Blocked> {
-        self.queued(game).err().or_else(|| self.apart(&game.id).then_some(Blocked::NotHosted))
+        self.queued(game).err().or_else(|| self.apart(&game.id).then_some(Blocked::NoLauncher))
     }
 
     /// Whether `game` may be waited for: its trainer's load, then the game itself where the user starts it.
