@@ -33,3 +33,4 @@ The game's process: find it, check what may enter it, load a DLL into it, start 
 - Revocation is not checked: it needs the network, and a trainer must start offline.
 - Protected processes that cannot be opened are skipped by the search, not errors; `nearby` names them once a wait runs out, for a run closed to us is not a game that never started.
 - `watch` wakes on a top-level window of a matching process shown or brought to the front and on the match's exit, never on a timer: a program that never has such a window is not seen (games do). Shown alone is not enough: a window made visible through its style (Dawn of War) sends no show event.
+- A program Impulse starts in a game's place is followed by its job (`family`), never by its own process: a launcher starts the game and is gone. The job lets a program leave it, which else would fail to start.

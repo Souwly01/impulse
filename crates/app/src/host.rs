@@ -33,22 +33,22 @@ impl Hosted {
         }
     }
 
-    /// Starts the game and quits Impulse when it ends, as the wrapper's session does with it.
+    /// Starts the game and quits Impulse once nothing it started runs, as Proton ends the session: a game's own
+    /// launcher may start the game and be gone.
     pub fn start(mut self, cx: &mut App) {
-        let exit = match self.command.spawn() {
-            Ok(game) => agent::of(game.id()).and_then(|process| agent::exit(&[process]).ok()),
-            Err(e) => {
-                log::warn!("the game {} did not start: {e}", self.exe.display());
-                return;
-            }
-        };
-        let Some(exit) = exit else {
-            log::warn!("the game {} cannot be watched; Impulse stays", self.exe.display());
-            return;
+        let game = match agent::start(&mut self.command) {
+            Ok(game) => game,
+            Err(e) => return log::warn!("the game {} did not start: {e:#}", self.exe.display()),
         };
         cx.spawn(async move |cx| {
-            exit.await;
-            cx.update(|cx| cx.quit());
+            let ended = match game {
+                Some(game) => game.ended().await,
+                None => return log::warn!("the game cannot be followed; Impulse stays"),
+            };
+            match ended {
+                Ok(()) => cx.update(|cx| cx.quit()),
+                Err(e) => log::warn!("the game cannot be followed; Impulse stays: {e:#}"),
+            }
         })
         .detach();
     }

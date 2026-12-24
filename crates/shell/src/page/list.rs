@@ -181,7 +181,7 @@ fn commands(
         let (caption, icon) = hide_face(trainers.read(cx).game_profile(id).hidden);
         vec![
             command(key::RUN_LAUNCH, Icon::Play.path(), !barred && trained, launch),
-            command(key::LIBRARY_START_ALONE, Icon::PlayOutline.path(), !barred, start),
+            command(key::LIBRARY_START_ALONE, Icon::PlayOutline.path(), runs.read(cx).starts(game), start),
             star,
             command(key::PAGE_FOLDER, Icon::Folder.path(), found, reveal),
             command(caption, icon, true, hide),

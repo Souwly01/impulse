@@ -3,10 +3,10 @@
 use blocking::unblock;
 use client::{
     library::GameId,
-    run::{self, Stage},
+    run::{self, Site, Stage},
 };
 use gpui_kit::Context;
-use model::{Failure, FailureKind, Rival};
+use model::{Failure, FailureKind, Plan, Rival};
 
 use super::{Failed, Play, RunEvent, RunId, Runs, Slot};
 use crate::ui::{
@@ -28,8 +28,10 @@ impl Runs {
         let Ok(copy) = self.admitted(listed, cx) else { return false };
         let Some(offer) = listed.offer() else { return false };
         let Some(site) = listed.target() else { return false };
+        let site = Site { under_way: self.hosted.contains(game), ..site };
         let game = game.clone();
-        let (sheet, plan, engine, trainer) = (copy.id, copy.plan.clone(), offer.engine.clone(), copy.trainer.clone());
+        let (sheet, engine, trainer) = (copy.id, offer.engine.clone(), copy.trainer.clone());
+        let plan = Plan { launch: self.starter(&game, copy), ..copy.plan.clone() };
         let process = self.process().cloned();
         if self.playing.as_ref().is_some_and(|live| live.session.has_exited()) {
             return false;

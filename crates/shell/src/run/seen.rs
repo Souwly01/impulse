@@ -26,16 +26,16 @@ impl Runs {
         seen.state.as_ref().map(Option::as_ref)
     }
 
-    /// `game`'s trainer attaches only to a game the user started: Attach, with Start game beside it.
+    /// `game`'s trainer attaches only to a game the user started: Attach, with Start game beside it where it can be.
     pub fn user_starts(&self, game: &GameId, cx: &App) -> bool {
-        self.trainers.read(cx).sheet(game).is_some_and(|sheet| sheet.plan.launch == Launch::User)
+        self.trainers.read(cx).sheet(game).is_some_and(|sheet| self.starter(game, sheet) == Launch::User)
     }
 
     /// Follows the open game while its trainer attaches only to a game the user started and no run is active.
     pub(super) fn follow_seen(&mut self, cx: &mut Context<Self>) {
         let (library, trainers) = (self.library.read(cx), self.trainers.read(cx));
         let wanted = library.opened().filter(|_| !self.is_active()).and_then(|game| {
-            let sheet = trainers.sheet(&game.id).filter(|sheet| sheet.plan.launch == Launch::User)?;
+            let sheet = trainers.sheet(&game.id).filter(|sheet| self.starter(&game.id, sheet) == Launch::User)?;
             Some((game.id.clone(), run::rule(&sheet.plan.target, &game.target()?)))
         });
         if self.seen.as_ref().map(|seen| (&seen.game, &seen.rule)) == wanted.as_ref().map(|(game, rule)| (game, rule)) {
@@ -84,7 +84,9 @@ impl Runs {
     /// Start game: the game alone through its launcher, as the user would start it. A failure shows as the run's line
     /// unless a run came since; an older one goes as the user tries again.
     pub fn start_game(&mut self, game: GameId, cx: &mut Context<Self>) {
-        let Some(listed) = self.library.read(cx).game(&game).filter(|listed| self.barred(listed).is_none()) else { return };
+        let Some(listed) = self.library.read(cx).game(&game).filter(|listed| self.starts(listed)) else {
+            return;
+        };
         let Some(site) = listed.target() else { return };
         let trainer = listed.stamp.trainer.clone();
         self.failures.clear();

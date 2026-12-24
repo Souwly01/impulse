@@ -73,7 +73,7 @@ pub fn run_button(runs: &Entity<Runs>, ask: &Entity<Ask>, game: &Game, covered: 
     let joining = run.live_game() == Some(&game.id);
     let user = joining || run.user_starts(&game.id, cx);
     let launchable = matches!(blocked, None | Some(Blocked::NotRunning | Blocked::Incompatible | Blocked::MustStartFirst));
-    let offer_start = user && !joining && launchable && !matches!(run.seen(&game.id), Some(Some(_)));
+    let offer_start = user && !joining && launchable && run.starts(game) && !matches!(run.seen(&game.id), Some(Some(_)));
     let stopping_text = t(cx, key::RUN_STOPPING);
     let stop_text = t(cx, key::RUN_STOP);
     let launch_text = t(cx, if user { key::RUN_ATTACH } else { key::RUN_LAUNCH });

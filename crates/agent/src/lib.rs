@@ -4,6 +4,7 @@
 mod elevated;
 mod event;
 mod exit;
+mod family;
 mod handle;
 mod image;
 mod inject;
@@ -21,6 +22,7 @@ use model::Process;
 pub use elevated::{elevated, needs_elevation};
 pub use event::signaled;
 pub use exit::{Exit, exit};
+pub use family::{Family, start};
 pub use image::{Image, Program};
 pub use nearby::{Nearby, nearby};
 pub use pause::{idle, resume, suspend};

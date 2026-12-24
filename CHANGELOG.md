@@ -10,6 +10,11 @@ The newest entry must match the version in `Cargo.toml`. A `-pre` build reads th
 - Impulse waits 3 minutes for a game to start, not 45 seconds: time to press Play in a launcher of its own, like REDlauncher in Cyberpunk 2077. (#123)
 - Impulse can't find the game? Pick its process yourself: Choose process while it waits, or Process in ⋯. It is remembered for the game, and Auto takes it back. (#123)
 
+### Linux
+
+- Impulse stays when a game opens a launcher first, like the Paradox one in Hearts of Iron IV, and attaches once you press Play there.
+- Opened beside a running game in its Proton prefix, Impulse attaches to that game. (#118)
+
 ## [0.15.0] - 2026-12-24
 
 ### Collections

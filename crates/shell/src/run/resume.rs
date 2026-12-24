@@ -53,9 +53,9 @@ impl Runs {
     }
 
     /// LAUNCH: starts `game` when it is open and can start, else opens it and starts it once it can; nothing for a game
-    /// not listed or `barred`.
+    /// not listed or not `queued`.
     pub fn launch(&mut self, game: GameId, cx: &mut Context<Self>) {
-        if !self.try_start(&game, cx) && self.library.read(cx).game(&game).is_some_and(|game| self.barred(game).is_none()) {
+        if !self.try_start(&game, cx) && self.library.read(cx).game(&game).is_some_and(|game| self.queued(game).is_ok()) {
             self.resume(Pending::Game(game), cx);
         }
     }
@@ -90,6 +90,7 @@ impl Runs {
         let Some(games) = self.library.read(cx).hosted(exe) else { return };
         if games != self.hosted {
             self.hosted = games;
+            self.follow_seen(cx);
             cx.notify();
         }
     }

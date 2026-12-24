@@ -42,6 +42,14 @@ fn call(target: &Process, operation: unsafe extern "system" fn(HANDLE) -> NTSTAT
     Ok(())
 }
 
+/// Lets a process we made suspended run, by the handle its start gave us.
+pub(crate) fn wake(process: HANDLE) -> Result<()> {
+    // SAFETY: the caller's live handle has every right.
+    let status = unsafe { NtResumeProcess(process) };
+    ensure!(status >= 0, "cannot resume it: NTSTATUS {:#x}", status as u32);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::process::{Command, Stdio};

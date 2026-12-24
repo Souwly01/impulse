@@ -1,7 +1,12 @@
 //! The same admission check backs the controls and the synchronous reservation.
 
-use client::{library::Game, run::Denied, trainer::Sheet};
+use client::{
+    library::{Game, GameId},
+    run::Denied,
+    trainer::Sheet,
+};
 use gpui_kit::App;
+use model::Launch;
 
 use super::Runs;
 
@@ -22,7 +27,7 @@ impl Runs {
     }
 
     pub(super) fn admitted<'a>(&self, game: &Game, cx: &'a App) -> Result<&'a Sheet, Blocked> {
-        self.available(game)?;
+        available(game)?;
         if self.is_active() {
             let live = self.playing.as_ref().ok_or(Blocked::Busy)?;
             if live.id != game.id || !game.install_in_use().is_some_and(|install| live.session.same_install(install)) {
@@ -31,6 +36,9 @@ impl Runs {
         }
         let offer = game.offer().ok_or(Blocked::NoTrainer)?;
         let sheet = self.trainers.read(cx).current(game).ok_or(Blocked::NoTrainer)?;
+        if sheet.plan.launch == Launch::Required && self.apart(&game.id) {
+            return Err(Blocked::NotHosted);
+        }
         let occupied = self.slots.iter().map(|slot| &slot.engine);
         self.engines.admit(&offer.engine, sheet.plan.launch, occupied).map_err(|reason| match reason {
             Denied::Occupied => Blocked::Busy,
@@ -45,16 +53,48 @@ impl Runs {
 
     /// The game list can queue a first start before its sheet loads, never a join.
     pub fn barred(&self, game: &Game) -> Option<Blocked> {
-        if self.is_active() { Some(Blocked::Busy) } else { self.available(game).err() }
+        self.queued(game).err().or_else(|| self.apart(&game.id).then_some(Blocked::NotHosted))
     }
 
-    fn available(&self, game: &Game) -> Result<(), Blocked> {
-        if !game.installed() {
-            Err(Blocked::NotInstalled)
-        } else if client::wine() && !self.hosted.contains(&game.id) {
-            Err(Blocked::NotHosted)
-        } else {
-            Ok(())
-        }
+    /// Whether `game` may be waited for: its trainer's load, then the game itself where the user starts it.
+    pub(super) fn queued(&self, game: &Game) -> Result<(), Blocked> {
+        if self.is_active() { Err(Blocked::Busy) } else { available(game) }
+    }
+
+    /// Under Wine no launcher is in reach: a game Impulse was not started for is the user's to start.
+    pub(super) fn apart(&self, game: &GameId) -> bool {
+        client::wine() && !self.hosted.contains(game)
+    }
+
+    /// Whether Impulse may start `game` alone: the one it was started for is under way.
+    pub fn starts(&self, game: &Game) -> bool {
+        self.barred(game).is_none() && !self.hosted.contains(&game.id)
+    }
+
+    /// Who starts the game of `sheet`.
+    pub(super) fn starter(&self, game: &GameId, sheet: &Sheet) -> Launch {
+        starter(sheet.plan.launch, self.apart(game))
+    }
+}
+
+fn available(game: &Game) -> Result<(), Blocked> {
+    if game.installed() { Ok(()) } else { Err(Blocked::NotInstalled) }
+}
+
+fn starter(own: Launch, apart: bool) -> Launch {
+    if apart && own == Launch::Start { Launch::User } else { own }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_out_of_reach_is_the_users_to_start_unless_its_trainer_must() {
+        assert_eq!(
+            [Launch::Start, Launch::User, Launch::Required].map(|own| starter(own, true)),
+            [Launch::User, Launch::User, Launch::Required]
+        );
+        assert_eq!(starter(Launch::Start, false), Launch::Start);
     }
 }
