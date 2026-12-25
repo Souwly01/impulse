@@ -253,7 +253,7 @@ pub fn browse(all: &[model::Game], id: &Ref, shown_as: GameId, paths: &Paths) ->
     let title_app = siblings().flat_map(|record| &record.store_ids).find_map(StoreId::steam_app);
     let mut game = game(shown_as, Some(entry.clone()), None, title_app, &Media::Pictures.dir(paths));
     let uris = siblings().flat_map(|record| record.purchase.iter().map(String::as_str));
-    game.stores = launchers::store_links(uris).into_iter().map(|(store, link)| (store.to_owned(), link.to_owned())).collect();
+    game.stores = launchers::store_links(&entry.name, uris);
     Some(game)
 }
 

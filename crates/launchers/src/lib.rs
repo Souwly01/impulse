@@ -32,7 +32,7 @@ pub use custom::{edition, install, owners};
 pub use shortcut::shortcut;
 pub use start::start;
 pub use steam::hero as steam_hero;
-pub use store::{page, store_links, store_name};
+pub use store::{Store, page, store_icon, store_links, store_name};
 
 /// What the launchers record (`discover`).
 struct Discovery {
@@ -100,6 +100,13 @@ fn inside(exe: &str) -> Option<String> {
     let exe = exe.trim_start_matches(r".\");
     let inner = Path::new(exe).components().all(|part| matches!(part, Component::Normal(_)));
     (!exe.is_empty() && !exe.contains(':') && inner).then(|| exe.to_owned())
+}
+
+/// `text` as a part of a link.
+fn percent(text: &str) -> String {
+    text.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") })
+        .collect()
 }
 
 /// A name as compared: its words of letters and digits, in lower case.

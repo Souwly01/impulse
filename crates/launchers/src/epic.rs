@@ -10,10 +10,13 @@ use serde_json::Value;
 
 use super::{
     command::{Ask, Command},
-    found, inside,
+    found, inside, percent,
     registry::{LOCAL_MACHINE, View, value},
+    store::{Store, store},
     ubisoft,
 };
+
+pub const STORE: Store = store!("epic", "EPIC");
 
 pub fn apps() -> Vec<Install> {
     let registered = |view| value(LOCAL_MACHINE, r"SOFTWARE\Epic Games\EpicGamesLauncher", "AppDataPath", view).map(PathBuf::from);
@@ -134,12 +137,6 @@ fn redirect(item: &Value, uplay: &impl Fn(&str) -> Option<PathBuf>) -> Option<Pa
 
 pub fn command(ask: &Ask, _: Option<PathBuf>) -> Result<Option<Command>> {
     Ok(Some(Command::uri(format!("com.epicgames.launcher://apps/{}?action=launch&silent=true", percent(ask.id.id())))))
-}
-
-fn percent(text: &str) -> String {
-    text.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") })
-        .collect()
 }
 
 #[cfg(test)]

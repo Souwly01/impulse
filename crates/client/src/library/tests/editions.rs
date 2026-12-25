@@ -1,7 +1,7 @@
 //! Several games of one title in an install: one row, each with its own trainer and tables once picked.
 
 use super::*;
-use crate::library::sources::{self, Entry, Label, entries};
+use crate::library::sources;
 
 const ONE: &str = r"game\me1\one.exe";
 const TWO: &str = r"game\me2\two.exe";
@@ -98,9 +98,14 @@ fn state(record: &str, build: u32, table: Option<&str>, kept: &[&str]) -> (Strin
     (record.into(), Some(build), table.map(str::to_owned), kept.iter().map(|&id| id.to_owned()).collect())
 }
 
-fn rows(game: &Game) -> (Vec<(Entry, Label)>, usize) {
-    let (rows, current, _) = entries(game, None);
-    (rows.into_iter().filter(|(entry, _)| matches!(entry, Entry::Use(..))).collect(), current)
+/// A row of its source list: whether it is of the install not in use, its edition and its name.
+type Row = (bool, Option<String>, String);
+
+/// The rows of its source list, and the one in use.
+fn rows(case: &Case) -> (Vec<Row>, usize) {
+    let rows = case.library.sources(case.game());
+    let current = rows.iter().position(|row| row.current).unwrap();
+    (rows.into_iter().map(|row| (row.other, row.edition, row.name)).collect(), current)
 }
 
 #[test]
@@ -176,7 +181,7 @@ fn a_trainer_of_another_edition_chosen_before_editions_is_that_ones() {
     case.choose(&Choice::record(&all[0]).unwrap());
     assert_eq!(case.game().edition_used().as_deref(), Some(ONE));
     assert_eq!(case.game().edition_of(&all[0].id).unwrap().record.id, all[0].id);
-    assert_eq!(rows(case.game()).1, 0);
+    assert_eq!(rows(&case).1, 0);
     case.pick(TWO);
     assert!(case.game().trainer_from().is_none() && case.game().offer().unwrap().id == all[1].id);
     case.pick(ONE);
@@ -189,8 +194,8 @@ fn the_menu_lists_each_edition_once_and_a_picked_executable_names_the_file_that_
     // The same file again: no row of its own.
     Arc::make_mut(&mut all).push(part("wand:3", Some("ME1, old"), r"Game\ME1\One.exe", &[]));
     let mut case = Case::new("editions-menu", all.clone(), vec![steam(&all, &[1, 0, 2])]);
-    let store = |edition: &str, label: &str| (Entry::Use(false, Some(edition.into())), Label::Store(label.into()));
-    assert!(rows(case.game()) == (vec![store(ONE, "STEAM ME1"), store(TWO, "STEAM ME2")], 1));
+    let store = |edition: &str, label: &str| (false, Some(edition.to_owned()), label.to_owned());
+    assert!(rows(&case) == (vec![store(ONE, "STEAM ME1"), store(TWO, "STEAM ME2")], 1));
 
     let id = case.game().id.clone();
     let mut picks = Picked::load(&case.paths);
@@ -198,16 +203,14 @@ fn the_menu_lists_each_edition_once_and_a_picked_executable_names_the_file_that_
     case.library.pick(&id, custom, &mut picks, &mut case.selections);
     case.select();
     assert_eq!(case.state(), state("wand:1", 5, None, &[]), "the executable picked picks its edition");
-    let exe = |edition: &str, label: &str| (Entry::Use(false, Some(edition.into())), Label::Exe(label.into()));
-    let other = |edition: &str, label: &str| (Entry::Use(true, Some(edition.into())), Label::Store(label.into()));
-    let (listed, current) = rows(case.game());
-    assert_eq!(listed.len(), 4);
-    assert!(
-        [other(ONE, "STEAM ME1"), other(TWO, "STEAM ME2"), exe(ONE, "One.exe ME1"), exe(TWO, "Two.exe ME2")]
-            .iter()
-            .all(|row| listed.contains(row))
-    );
-    assert!(listed[current] == exe(ONE, "One.exe ME1"));
+    let exe = store;
+    let other = |edition: &str, label: &str| (true, Some(edition.to_owned()), label.to_owned());
+    let (listed, current) = rows(&case);
+    assert_eq!(listed, [other(ONE, "STEAM ME1"), other(TWO, "STEAM ME2"), exe(ONE, "One.exe ME1"), exe(TWO, "Two.exe ME2")]);
+    assert_eq!(current, 2);
+    let starts: Vec<_> = case.library.sources(case.game()).into_iter().map(|row| (row.own, row.exes[0].clone())).collect();
+    assert_eq!(starts[1], (false, r"C:\games\trilogy\Game/ME2/Two.exe".into()));
+    assert_eq!(starts[3], (true, r"D:\copy\Game/ME2/Two.exe".into()));
     let game = case.game();
     let install = game.install.as_ref().unwrap();
     assert!(game.edition_exe(install, ONE).is_none(), "the one that starts already");
@@ -233,7 +236,7 @@ fn only_a_program_inside_the_install_starts_in_place_of_a_picked_one() {
     let mut alone = picked(&all, r"D:\copy\Game\ME1\One.exe", &[1, 0]);
     alone.matches[0].build = None;
     let case = Case::new("editions-alone", all.clone(), vec![alone]);
-    assert!(rows(case.game()) == (vec![(Entry::Use(false, None), Label::Exe("One.exe".into()))], 0));
+    assert!(rows(&case) == (vec![(false, None, "One.exe".into())], 0));
     // A launcher picked by hand starts whichever is in use.
     let case = Case::new("editions-launcher", all.clone(), vec![picked(&all, r"D:\copy\Launcher.exe", &[1, 0])]);
     assert!(case.game().edition_exe(case.game().install.as_ref().unwrap(), ONE).is_none());
@@ -264,7 +267,7 @@ fn a_games_files_told_apart_by_nothing_and_another_stores_are_one_game() {
     ];
     for all in [Arc::new(same.to_vec()), Arc::new(stores.to_vec())] {
         let mut case = Case::new("editions-one", all.clone(), vec![steam(&all, &[1, 0])]);
-        assert!(rows(case.game()) == (vec![(Entry::Use(false, None), Label::Store("STEAM".into()))], 0));
+        assert!(rows(&case) == (vec![(false, None, "STEAM".into())], 0));
         assert!(case.game().edition_name().is_none() && case.game().edition_of(&all[0].id).is_none());
         case.choose(&table_choice("ce:one"));
         let saved = fs::read_to_string(case.paths.selection()).unwrap();

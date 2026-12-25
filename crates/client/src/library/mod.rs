@@ -29,6 +29,7 @@ pub use find::Find;
 pub use holds::{Hold, Holds};
 pub use id::GameId;
 pub use land::Landing;
+pub use launchers::{Store, store_icon};
 pub use links::Links;
 pub use picked::{Picked, PickedSnapshot};
 pub use rows::{Installs, browse, kept, scan};
@@ -98,8 +99,8 @@ pub struct Game {
     pub other: Option<Found>,
     /// The install's page in its launcher: the launcher's name and the URI.
     pub page: Option<(&'static str, String)>,
-    /// Where to get a game not installed: a store as printed and its page, one per store of the title (`browse`).
-    pub stores: Vec<(String, String)>,
+    /// Where to get a game not installed: a page per store of the title (`browse`).
+    pub stores: Vec<(&'static Store, String)>,
 }
 
 impl Game {
@@ -408,8 +409,8 @@ impl Library {
         groups
     }
 
-    /// The catalog's records with a trainer, by index, in the trainer picker's order: `game`'s title first, then the
-    /// other editions of its install, then the likest to its name.
+    /// The catalog's records with a trainer, by index, in the trainer picker's order: `game`'s own first, then its
+    /// title's, then the other editions of its install, then the likest to its name.
     pub fn trainer_records(&self, game: &Game) -> Vec<usize> {
         let with: Vec<usize> = (0..self.catalog.len()).filter(|&at| self.catalog[at].trainer.is_some()).collect();
         let mut order: Vec<usize> =
@@ -425,7 +426,7 @@ impl Library {
                 2
             }
         };
-        order.sort_by_key(|&at| group(&self.catalog[at]));
+        order.sort_by_key(|&at| (group(&self.catalog[at]), game.record_id() != Some(&self.catalog[at].id)));
         order
     }
 }
