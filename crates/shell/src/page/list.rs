@@ -150,7 +150,7 @@ fn commands(
         };
         let star = GameCommand { apart: true, ..star };
         let Some(game) = library.read(cx).game(id) else { return vec![star] };
-        let barred = runs.read(cx).barred(game).is_some();
+        let launchable = runs.read(cx).launchable(game);
         // The trainer the game would load: an engine's tab chosen with none has nothing to attach.
         let trained = game.offer().is_some() && game.support != Support::NoTrainer;
         let (support, folder) = (game.support, game.location().map(Rc::<std::path::Path>::from));
@@ -159,7 +159,7 @@ fn commands(
             let stamp = game.stamp.clone();
             Rc::new(move |window, cx| {
                 let Some(game) = library.read(cx).game(&id) else { return };
-                if game.stamp == stamp && runs.read(cx).barred(game).is_none() {
+                if game.stamp == stamp && runs.read(cx).launchable(game) {
                     ask.update(cx, |ask, cx| ask.launch(id.clone(), support, window, cx));
                 }
             })
@@ -180,8 +180,8 @@ fn commands(
         };
         let (caption, icon) = hide_face(trainers.read(cx).game_profile(id).hidden);
         vec![
-            command(key::RUN_LAUNCH, Icon::Play.path(), !barred && trained, launch),
-            command(key::LIBRARY_START_ALONE, Icon::PlayOutline.path(), !barred, start),
+            command(key::RUN_LAUNCH, Icon::Play.path(), launchable && trained, launch),
+            command(key::LIBRARY_START_ALONE, Icon::PlayOutline.path(), runs.read(cx).starts(game), start),
             star,
             command(key::PAGE_FOLDER, Icon::Folder.path(), found, reveal),
             command(caption, icon, true, hide),

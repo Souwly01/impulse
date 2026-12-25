@@ -27,7 +27,7 @@ use windows_sys::{
 
 use crate::handle::Handle;
 
-const POLL: Duration = Duration::from_secs(1);
+pub(crate) const POLL: Duration = Duration::from_secs(1);
 
 /// What ranks a process; only its identity leaves this module.
 #[derive(Debug)]
@@ -223,6 +223,11 @@ pub(crate) fn exited(process: &Handle) -> bool {
 /// The process `pid` is now, if it can be looked at (blocking).
 pub fn of(pid: u32) -> Option<Process> {
     opened(pid).map(|(_, process)| process)
+}
+
+/// `pid`'s process, unless it ended while something still holds it open.
+pub(crate) fn live(pid: u32) -> Option<Process> {
+    opened(pid).filter(|(handle, _)| !exited(handle)).map(|(_, process)| process)
 }
 
 /// Whether `target` is a 64-bit process, asked of the process: its exe may be unreadable (a GDK game's).

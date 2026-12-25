@@ -15,13 +15,13 @@ use client::{
     trainer::{PINNED, PanelLine as Line, Sheet},
 };
 use gpui_kit::{App, Context, Entity, Subscription};
-use i18n::{Arg, Key, Language};
+use i18n::{Arg, Language};
 
 use super::{Handles, Remote, State};
 use crate::{
     cheats::{kinds_of, section},
     library::Library,
-    run::{Blocked, ReadLease, ReadingsChanged, Runs, State as Play},
+    run::{ReadLease, ReadingsChanged, Runs, State as Play},
     trainer::Trainers,
     ui::{
         key,
@@ -251,23 +251,11 @@ fn games(handles: &mut Handles, library: &Entity<Library>, trainers: &Entity<Tra
             hidden: profile.hidden,
             open: library.open_id() == Some(&game.id),
             live: runs.live_game() == Some(&game.id),
-            blocked: runs.blocked(game, cx).map(|reason| t(cx, blocked(reason)).to_string()),
+            blocked: runs.blocked(game, cx).map(|reason| t(cx, reason.text(runs.quit_first(&game.id))).to_string()),
             art: game.thumbnail.is_some(),
         }
     });
     View::Library { games: games.collect() }
-}
-
-fn blocked(reason: Blocked) -> Key {
-    match reason {
-        Blocked::Busy => key::REMOTE_START_BUSY,
-        Blocked::Incompatible => key::RUN_INCOMPATIBLE,
-        Blocked::MustStartFirst => key::RUN_FIRST_ONLY,
-        Blocked::NotInstalled => key::REMOTE_START_NOT_INSTALLED,
-        Blocked::NotHosted => key::REMOTE_START_NOT_HOSTED,
-        Blocked::NoTrainer => key::REMOTE_START_NO_TRAINER,
-        Blocked::NotRunning => key::REMOTE_START_NOT_RUNNING,
-    }
 }
 
 /// The open game's trainer as the panel shows it.

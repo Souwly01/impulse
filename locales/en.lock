@@ -467,6 +467,7 @@ run-conflict-title 530092c4e163f406
 run-conflict-body fe40f6c31d5ae487
 run-incompatible dc02dadac065e777
 run-first-only 8edd1eda088ac411
+run-needs-launch 02cd9e9d0a0ab152
 run-switching 69f003fe10f91042
 run-preparing fd722c7dc8ebe2e0
 run-launching 6ec34918d8d24e1c
@@ -483,6 +484,7 @@ run-launch ca2b16a9272edb34
 run-attach ba44d9324dc2ed26
 run-start-game e4ea6c9e814ee27b
 run-start-first 0d8cbb1af0b73e5c
+run-quit-first 6800485d130dc3b4
 run-running 34abfab1694a0afe
 run-enter acb281f4955e9772
 run-session 46c5cbac8dc8eefa
@@ -1129,7 +1131,6 @@ remote-note-not-live fba16870c3e982b9
 remote-note-busy 083b14e82211b820
 remote-start-busy 22411644a26a2a40
 remote-start-not-installed 5d24dc6174fb8d33
-remote-start-not-hosted 2d1856afe97e70db
 remote-start-no-trainer 7a4afabca8577807
 remote-start-not-running 8b1c818787e8598f
 remote-run-ended ad5637b4c1ebfdb7

@@ -26,6 +26,8 @@ The game's process: find it, check what may enter it, load a DLL into it, start 
 - Capture `last_os_error` and restore a stripped stub before dropping the protection guard (`VirtualProtect` and `FlushInstructionCache` overwrite `GetLastError`); map negative `NTSTATUS` with `RtlNtStatusToDosError` so `STATUS_ACCESS_DENIED` marks `Protected`.
 - `x64` asks the process, never its exe: a GDK game's is unreadable. System executables are catalog-signed, so a `Program` must carry an embedded signature.
 - Wine has no `ProcessCommandLineInformation`: `command_line` fails for every process there, so a target with arguments (Wand's `cliArgs`) never matches under Proton.
+- Under Proton a game Impulse was not started for comes first, Impulse beside it. Steam's Play (`waitforexitandrun`) waits until nothing runs in the prefix, and each runtime container is a user namespace of its own: Wine's server, in the container that opened the prefix, may write only to processes there, so a game started after Impulse answers `Protected`.
+- `proton run` beside a game removes the `S:` drive the game runs from unless it gets the game's `STEAM_COMPAT_INSTALL_PATH` and `STEAM_COMPAT_LIBRARY_PATHS`; `runinprefix` leaves the prefix alone.
 - A pure new-WoW64 Wine (no `i386-unix`) fails `EnumProcessModulesEx` on a 32-bit process (`ERROR_PARTIAL_COPY`), so `load` cannot reach one; Proton's split WoW64 lists its modules.
 
 ## Decisions
@@ -33,3 +35,4 @@ The game's process: find it, check what may enter it, load a DLL into it, start 
 - Revocation is not checked: it needs the network, and a trainer must start offline.
 - Protected processes that cannot be opened are skipped by the search, not errors; `nearby` names them once a wait runs out, for a run closed to us is not a game that never started.
 - `watch` wakes on a top-level window of a matching process shown or brought to the front and on the match's exit, never on a timer: a program that never has such a window is not seen (games do). Shown alone is not enough: a window made visible through its style (Dawn of War) sends no show event.
+- A program Impulse starts in a game's place is followed by its job (`family`), never by its own process: a launcher starts the game and is gone. The job lets a program leave it, which else would fail to start.

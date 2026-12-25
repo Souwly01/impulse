@@ -73,7 +73,7 @@ pub fn run_button(runs: &Entity<Runs>, ask: &Entity<Ask>, game: &Game, covered: 
     let joining = run.live_game() == Some(&game.id);
     let user = joining || run.user_starts(&game.id, cx);
     let launchable = matches!(blocked, None | Some(Blocked::NotRunning | Blocked::Incompatible | Blocked::MustStartFirst));
-    let offer_start = user && !joining && launchable && !matches!(run.seen(&game.id), Some(Some(_)));
+    let offer_start = user && !joining && launchable && run.starts(game) && !matches!(run.seen(&game.id), Some(Some(_)));
     let stopping_text = t(cx, key::RUN_STOPPING);
     let stop_text = t(cx, key::RUN_STOP);
     let launch_text = t(cx, if user { key::RUN_ATTACH } else { key::RUN_LAUNCH });
@@ -200,12 +200,10 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
     let line = |words: SharedString, color| text(Text::Meta, words, cx).text_color(color);
     let dotted =
         |words, color| h_flex().items_center().gap(tk.u(2.)).child(div().size(px(7.)).flex_none().bg(color)).child(line(words, color));
-    if let Some(listed) = runs.library.read(cx).game(game) {
-        match runs.blocked(listed, cx) {
-            Some(Blocked::Incompatible) => return Some(line(t(cx, key::RUN_INCOMPATIBLE), tk.color.warning.ink)),
-            Some(Blocked::MustStartFirst) => return Some(line(t(cx, key::RUN_FIRST_ONLY), tk.color.warning.ink)),
-            _ => {}
-        }
+    if let Some(listed) = runs.library.read(cx).game(game)
+        && let Some(reason @ (Blocked::Incompatible | Blocked::MustStartFirst | Blocked::NoLauncher)) = runs.blocked(listed, cx)
+    {
+        return Some(line(t(cx, reason.text(runs.quit_first(game))), tk.color.warning.ink));
     }
     match (runs.state(game, cx), runs.seen(game)) {
         (State::Failed(error), _) if runs.ended_by_itself(game, cx).is_some() => Some(dotted(why(cx, error), tk.color.danger.ink)),
@@ -215,7 +213,10 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
             Some(dotted(tf(cx, key::RUN_RUNNING, &[("exe", Arg::Str(&exe))]), tk.color.success.ink))
         }
         (State::Starting(_) | State::Stopping, _) => None,
-        (State::Failed(_) | State::Idle, _) if runs.user_starts(game, cx) => Some(line(t(cx, key::RUN_START_FIRST), tk.color.text_2)),
+        (State::Failed(_) | State::Idle, _) if runs.user_starts(game, cx) => {
+            let first = if runs.quit_first(game) { key::RUN_QUIT_FIRST } else { key::RUN_START_FIRST };
+            Some(line(t(cx, first), tk.color.text_2))
+        }
         _ => Some(line(t(cx, key::RUN_IDLE), tk.color.text_3)),
     }
 }
