@@ -200,13 +200,10 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
     let line = |words: SharedString, color| text(Text::Meta, words, cx).text_color(color);
     let dotted =
         |words, color| h_flex().items_center().gap(tk.u(2.)).child(div().size(px(7.)).flex_none().bg(color)).child(line(words, color));
-    if let Some(listed) = runs.library.read(cx).game(game) {
-        match runs.blocked(listed, cx) {
-            Some(Blocked::Incompatible) => return Some(line(t(cx, key::RUN_INCOMPATIBLE), tk.color.warning.ink)),
-            Some(Blocked::MustStartFirst) => return Some(line(t(cx, key::RUN_FIRST_ONLY), tk.color.warning.ink)),
-            Some(Blocked::NoLauncher) => return Some(line(t(cx, key::RUN_NEEDS_LAUNCH), tk.color.warning.ink)),
-            _ => {}
-        }
+    if let Some(listed) = runs.library.read(cx).game(game)
+        && let Some(reason @ (Blocked::Incompatible | Blocked::MustStartFirst | Blocked::NoLauncher)) = runs.blocked(listed, cx)
+    {
+        return Some(line(t(cx, reason.text(runs.quit_first(game))), tk.color.warning.ink));
     }
     match (runs.state(game, cx), runs.seen(game)) {
         (State::Failed(error), _) if runs.ended_by_itself(game, cx).is_some() => Some(dotted(why(cx, error), tk.color.danger.ink)),
@@ -217,8 +214,7 @@ pub fn run_note(runs: &Runs, game: &GameId, cx: &App) -> Option<Div> {
         }
         (State::Starting(_) | State::Stopping, _) => None,
         (State::Failed(_) | State::Idle, _) if runs.user_starts(game, cx) => {
-            // Proton starts no game in a prefix Impulse is open in.
-            let first = if runs.apart(game) { key::RUN_QUIT_FIRST } else { key::RUN_START_FIRST };
+            let first = if runs.quit_first(game) { key::RUN_QUIT_FIRST } else { key::RUN_START_FIRST };
             Some(line(t(cx, first), tk.color.text_2))
         }
         _ => Some(line(t(cx, key::RUN_IDLE), tk.color.text_3)),

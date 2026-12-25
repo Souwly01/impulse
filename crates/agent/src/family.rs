@@ -2,7 +2,10 @@
 
 use std::{
     io,
-    os::windows::{io::AsRawHandle, process::CommandExt},
+    os::windows::{
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+        process::CommandExt,
+    },
     process::Command,
     ptr,
     sync::Arc,
@@ -23,63 +26,54 @@ use windows_sys::Win32::{
 };
 
 use crate::{
-    Exit, exit,
-    handle::Handle,
-    pause,
+    Exit, exit, pause,
     process::{self, POLL},
 };
 
 /// The job a program was started in; dropping it ends nothing.
-pub struct Family(Arc<Job>);
-
-struct Job(Handle);
-
-// SAFETY: a job handle may be used from any thread.
-unsafe impl Send for Job {}
-// SAFETY: as above; the handle is only read.
-unsafe impl Sync for Job {}
+#[derive(Clone)]
+pub struct Family(Arc<OwnedHandle>);
 
 /// Starts `command` (blocking). `None`: it runs, but cannot be followed.
-pub fn start(command: &mut Command) -> Result<Option<Family>> {
+pub fn start(mut command: Command) -> Result<Option<Family>> {
     // Suspended until it is in the job, so nothing it starts is missed.
     let mut program = command.creation_flags(CREATE_SUSPENDED).spawn()?;
     let handle = program.as_raw_handle();
-    let job = Job::around(handle).inspect_err(|e| log::warn!("{e:#}"));
+    let family = Family::around(handle).inspect_err(|e| log::warn!("{e:#}"));
     if let Err(e) = pause::wake(handle) {
         program.kill().ok();
         return Err(e.context("the program never ran"));
     }
-    Ok(job.ok().map(|job| Family(Arc::new(job))))
+    Ok(family.ok())
 }
 
 impl Family {
     /// Resolves once nothing of it runs.
     pub async fn ended(self) -> Result<()> {
         loop {
-            let job = self.0.clone();
-            let Some(exit) = unblock(move || job.next()).await? else { return Ok(()) };
+            let family = self.clone();
+            let Some(exit) = unblock(move || family.next()).await? else { return Ok(()) };
             exit.await;
         }
     }
-}
 
-impl Job {
     fn around(program: HANDLE) -> Result<Self> {
-        // SAFETY: no attributes, no name; the handle is owned by the guard.
+        // SAFETY: no attributes, no name.
         let job = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
         ensure!(!job.is_null(), "cannot make a job: {}", io::Error::last_os_error());
-        let job = Self(Handle(job));
+        // SAFETY: a live handle no one else owns.
+        let job = unsafe { OwnedHandle::from_raw_handle(job) };
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         // Without it a program that asks to leave its job fails to start.
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK;
         let size = size_of_val(&limits) as u32;
         // SAFETY: `limits` is the structure the class names, `size` its size; both handles are live.
         let held = unsafe {
-            SetInformationJobObject(job.0.0, JobObjectExtendedLimitInformation, (&raw const limits).cast(), size) != 0
-                && AssignProcessToJobObject(job.0.0, program) != 0
+            SetInformationJobObject(job.as_raw_handle(), JobObjectExtendedLimitInformation, (&raw const limits).cast(), size) != 0
+                && AssignProcessToJobObject(job.as_raw_handle(), program) != 0
         };
         ensure!(held, "cannot put the program in a job: {}", io::Error::last_os_error());
-        Ok(job)
+        Ok(Self(Arc::new(job)))
     }
 
     /// The exit of one that runs; `None` once none does.
@@ -112,7 +106,7 @@ impl Job {
         // SAFETY: `List` is laid out as JOBOBJECT_BASIC_PROCESS_ID_LIST with room for 64, and its size is passed.
         let read = unsafe {
             QueryInformationJobObject(
-                self.0.0,
+                self.0.as_raw_handle(),
                 JobObjectBasicProcessIdList,
                 (&raw mut list).cast(),
                 size_of::<List>() as u32,
@@ -141,8 +135,8 @@ mod tests {
         let mut launcher = Command::new(r"C:\Windows\System32\cmd.exe");
         launcher.args(["/c", "start", "/b", "waitfor", "/t", "2", "impulsefamily"]).stdout(Stdio::null()).stderr(Stdio::null());
         let started = Instant::now();
-        let family = start(&mut launcher).unwrap().unwrap();
-        let job = family.0.clone();
+        let family = start(launcher).unwrap().unwrap();
+        let job = family.clone();
         let mut ended = family.ended().boxed();
         assert!((&mut ended).now_or_never().is_none());
         while !job.pids().unwrap().into_iter().filter_map(process::live).all(|process| process.path.ends_with("waitfor.exe")) {

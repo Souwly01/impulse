@@ -55,7 +55,7 @@ impl Runs {
     /// LAUNCH: starts `game` when it is open and can start, else opens it and starts it once it can; nothing for a game
     /// not listed or not `queued`.
     pub fn launch(&mut self, game: GameId, cx: &mut Context<Self>) {
-        if !self.try_start(&game, cx) && self.library.read(cx).game(&game).is_some_and(|game| self.queued(game).is_ok()) {
+        if !self.try_start(&game, cx) && self.library.read(cx).game(&game).is_some_and(|game| self.queued(game)) {
             self.resume(Pending::Game(game), cx);
         }
     }

@@ -34,11 +34,14 @@ impl Hosted {
     }
 
     /// Starts the game and quits Impulse once nothing it started runs, as Proton ends the session: a game's own
-    /// launcher may start the game and be gone.
-    pub fn start(mut self, cx: &mut App) {
-        let game = match agent::start(&mut self.command) {
+    /// launcher may start the game and be gone. `false`: it did not start.
+    pub fn start(self, cx: &mut App) -> bool {
+        let game = match agent::start(self.command) {
             Ok(game) => game,
-            Err(e) => return log::warn!("the game {} did not start: {e:#}", self.exe.display()),
+            Err(e) => {
+                log::warn!("the game {} did not start: {e:#}", self.exe.display());
+                return false;
+            }
         };
         cx.spawn(async move |cx| {
             let ended = match game {
@@ -51,5 +54,6 @@ impl Hosted {
             }
         })
         .detach();
+        true
     }
 }

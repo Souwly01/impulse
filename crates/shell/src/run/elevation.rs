@@ -7,7 +7,7 @@ use gpui_kit::App;
 /// with it.
 pub struct Hosted {
     pub exe: PathBuf,
-    pub start: Box<dyn FnOnce(&mut App)>,
+    pub start: Box<dyn FnOnce(&mut App) -> bool>,
 }
 
 /// The game a start continues, as `app` names it.
