@@ -2,6 +2,7 @@ mod collections;
 mod editions;
 mod imports;
 mod search;
+mod sources;
 
 use std::{env, fs, path::PathBuf, process};
 
@@ -251,7 +252,7 @@ fn a_record_another_launcher_recorded_at_the_folder_shows_and_starts_through_tha
     assert_eq!((game.id.as_str(), game.store.as_deref()), (r"store:epic:4@c:\games\echoes", Some("GOG")), "the row stays the folder's");
     assert_eq!(game.page.as_ref().map(|(launcher, _)| *launcher), Some("GOG Galaxy"));
     assert_eq!(game.target().unwrap().install.origin, Origin::Launcher(StoreId::parse("gog:1").unwrap()));
-    assert_eq!(sources::entries(game, None).0[0].1, sources::Label::Store("GOG".into()));
+    assert_eq!(list.sources(game)[0].name, "GOG");
     let finds = list.finds();
     assert!(finds.iter().all(|find| find.name != "Echoes Renamed"), "not a game of its own");
     assert!(finds.iter().any(|find| find.row.as_ref() == Some(&game.id) && find.search.contains("echoes renamed")));
@@ -266,16 +267,16 @@ fn a_catalog_game_has_no_install_and_its_trainer_is_unverified() {
     let game = browse(&all, &wand("wand:2"), GameId::record(&wand("wand:2")), &paths()).unwrap();
     assert!(!game.installed() && game.support == Support::Unverified && game.stamp.build.is_none() && game.page.is_none());
     assert_eq!((game.id.as_str(), game.store.as_deref(), game.mods), ("wand:2", Some("STEAM"), 24));
-    let stores: Vec<_> = game.stores.iter().map(|(store, link)| (store.as_str(), link.as_str())).collect();
-    assert_eq!(stores, [("GOG", "https://www.gog.com/game/echoes"), ("STEAM", "https://store.steampowered.com/app/2")]);
+    let stores: Vec<_> = game.stores.iter().map(|(store, link)| (store.name, link.as_str())).collect();
+    assert_eq!(stores, [("STEAM", "https://store.steampowered.com/app/2"), ("GOG", "https://www.gog.com/game/echoes")]);
     assert!(browse(&catalog(), &wand("wand:9"), GameId::record(&wand("wand:9")), &paths()).is_none());
 
     // Multi-store URIs in one record and a mismatched record store label both follow destination store.
     let mut single = record("wand:2", "single", "steam:2", Some(&[5]));
     single.purchase = vec!["https://www.gog.com/game/echoes".into(), "https://store.steampowered.com/app/2".into()];
     let browsed = browse(&[single], &wand("wand:2"), GameId::record(&wand("wand:2")), &paths()).unwrap();
-    let stores: Vec<_> = browsed.stores.iter().map(|(store, link)| (store.as_str(), link.as_str())).collect();
-    assert_eq!(stores, [("GOG", "https://www.gog.com/game/echoes"), ("STEAM", "https://store.steampowered.com/app/2")]);
+    let stores: Vec<_> = browsed.stores.iter().map(|(store, link)| (store.name, link.as_str())).collect();
+    assert_eq!(stores, [("STEAM", "https://store.steampowered.com/app/2"), ("GOG", "https://www.gog.com/game/echoes")]);
 }
 
 #[test]
@@ -294,17 +295,6 @@ fn the_search_holds_the_listed_games_and_a_record_per_other_title_with_a_trainer
     let row = |id: &str, listed| (id.to_owned(), listed);
     assert_eq!(finds, [row("wand:1", true), row("wand:3", false), row("wand:7", false), row("wand:10", false)]);
     assert_eq!(searched(&list.finds(), "deluxe"), [0], "the edition's name finds the install standing for it");
-}
-
-#[test]
-fn the_trainer_picker_lists_records_with_a_trainer_its_titles_then_its_installs_records_first() {
-    let list = listed(catalog(), None);
-    assert_eq!(list.trainer_records(&list.games[0]), [1, 4, 2]);
-    let mut all = catalog();
-    all[0].exe = Some("echoes.exe".into());
-    all.push(with_exe(record("wand:8", "dx", "gog:1", Some(&[1])), "echoes.exe"));
-    let list = listed(all, None);
-    assert_eq!(list.trainer_records(&list.games[0]), [1, 4, 5, 2]);
 }
 
 #[test]

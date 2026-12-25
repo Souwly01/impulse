@@ -66,3 +66,41 @@ fn a_lone_pick_hides_its_title_and_takes_precedence_over_a_store_match() {
     assert_eq!(finds[0].search, "base");
     assert_eq!(finds[1].search, "picked\nheld");
 }
+
+#[test]
+fn the_trainer_picker_lists_records_with_a_trainer_its_titles_then_its_installs_records_first() {
+    let list = listed(catalog(), None);
+    assert_eq!(list.trainer_records(&list.games[0]), [1, 4, 2]);
+    let mut all = catalog();
+    all[0].exe = Some("echoes.exe".into());
+    all.push(with_exe(record("wand:8", "dx", "gog:1", Some(&[1])), "echoes.exe"));
+    let list = listed(all, None);
+    assert_eq!(list.trainer_records(&list.games[0]), [1, 4, 5, 2]);
+    // Installed from Xbox, that release's own comes before Steam's.
+    let list = listed_at(catalog(), 4, None);
+    assert_eq!(list.trainer_records(&list.games[0]), [4, 1, 2]);
+}
+
+#[test]
+fn another_stores_trainer_stands_out_only_over_a_live_own_one() {
+    let misses = |all: Vec<model::Game>, installed: &[usize], picked: bool, to: &'static str| {
+        let matches: Vec<_> = installed.iter().map(|&at| (&all[at].id, Some(5))).collect();
+        let origin = if picked { Origin::Picked("c:/g/g.exe".into()) } else { Origin::Launcher(StoreId::parse("gog:1").unwrap()) };
+        let install = found(origin, "c:/g", &matches);
+        let mut game = rows::game(GameId::of(&install.install), Some(all[installed[0]].clone()), Some(install), None, Path::new("."));
+        let chosen = link(to)(&game);
+        let choices = choice::lookup(&all, &[], chosen.engines.iter().filter_map(|(_, current, _)| current.as_ref()));
+        (game.engine, game.tabs) = choice::resolve(&game, chosen, &[engine()], &choices);
+        assert_eq!(game.trainer_from().is_some(), to != "wand:2" || installed[0] != 1, "{to}");
+        game.misses_own_trainer()
+    };
+    assert!(misses(catalog(), &[1], false, "wand:3"), "its own is there");
+    assert!(!misses(catalog(), &[1], false, "wand:2"), "its own in use");
+    assert!(!misses(catalog(), &[0], false, "wand:2"), "it has none of its own");
+    assert!(!misses(catalog(), &[1], false, "wand:5"), "the same trainer on another record");
+    assert!(!misses(catalog(), &[1, 2], false, "wand:3"), "the install is that record's too");
+    assert!(!misses(catalog(), &[1], true, "wand:3"), "the user's executable may be that store's");
+    let mut retired = catalog();
+    retired[1].trainer.as_mut().unwrap().retired = true;
+    assert!(!misses(retired, &[1], false, "wand:3"), "its own is given up");
+}

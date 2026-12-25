@@ -16,8 +16,10 @@ use super::{
     final_path, found, inside,
     registry::{self, CLASSES_ROOT, LOCAL_MACHINE, View},
     same_path,
+    store::{Store, store},
 };
 
+pub const STORE: Store = store!("uwp", "XBOX");
 /// The route of an app's page in Microsoft Store.
 pub(crate) const PAGE: &str = "ms-windows-store://pdp/";
 const PACKAGES: &str = r"Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";

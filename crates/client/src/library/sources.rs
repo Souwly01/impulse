@@ -1,27 +1,34 @@
-//! The game source menu offers the launcher's install and an executable the user picked, and another record's trainer.
+//! A game's menu: where it runs from (the launchers' installs and an executable the user picked), its trainer's choice, its
+//! settings.
 
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use launchers::Found;
 use model::{Origin, Ref, SourceId, Text, normalize_folder};
 
-use super::{Edition, Game, GameId, Support, edition::file};
+use super::{
+    Edition, Game, GameId, Library, Support,
+    edition::{file, program},
+    store_ids, title,
+};
 
-/// What an entry of a game's source menu does.
+/// An entry of a game's menu; the shell words it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Entry {
-    /// `true`: the install not in use. With an edition of it, by its file, where it has several.
-    Use(bool, Option<String>),
-    Pick,
-    Forget,
+    /// Where the game runs from (`Library::sources`) beside it, never picked itself.
+    Source,
     /// The programs its trainers may attach to beside it, never picked itself.
     Process,
     /// Another record's trainer, picked by name.
     Trainer,
     /// Back to its own record's trainer.
     OwnTrainer,
-    /// A trainer from a file this source imports, as the game's.
-    Import(SourceId),
+    /// A trainer from a file this source imports, its kind's name, as the game's.
+    Import(SourceId, Text),
     /// Takes the import in use off the game.
     Unimport,
     /// A list of the trainer's releases beside it, never picked itself.
@@ -34,98 +41,126 @@ pub enum Entry {
     Hide,
 }
 
-/// What an entry of the menu says; the shell words it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Label {
-    /// A launcher's install, by its store.
-    Store(String),
-    /// A picked executable, by its file name.
-    Exe(String),
-    Add,
-    Change,
-    Remove,
-    Process,
-    Trainer,
-    OwnTrainer,
-    /// The import kind's name.
-    Import(Text),
-    Unimport,
-    Version,
-    Overlay,
-    Hotkeys,
-    Hide,
-}
-
 /// The settings that remain available while a run holds the install.
-pub const GAME_SETTINGS: [(Entry, Label); 3] =
-    [(Entry::Overlay, Label::Overlay), (Entry::Hotkeys, Label::Hotkeys), (Entry::Hide, Label::Hide)];
+pub const GAME_SETTINGS: [Entry; 3] = [Entry::Overlay, Entry::Hotkeys, Entry::Hide];
 
-/// The menu in two groups: the game's (the launcher's install first, then the picked executable, what to do with one, the
-/// program to attach to, its settings), then the engine in use's: an importing engine's (`import`: its source and its kind's name) import and
-/// removal of the one in use, else the trainer's choice and its release. The entry in use, and where the engine's
-/// group starts.
-pub fn entries(game: &Game, import: Option<&(SourceId, Text)>) -> (Vec<(Entry, Label)>, usize, usize) {
-    let mut sources: Vec<(bool, &Found)> = [(false, game.install.as_ref()), (true, game.other.as_ref())]
-        .into_iter()
-        .filter_map(|(other, found)| Some((other, found?)))
-        .collect();
-    sources.sort_by_key(|(_, found)| found.install.origin.is_picked());
-    let picked = sources.iter().any(|(_, found)| found.install.origin.is_picked());
-    let mut entries: Vec<(Entry, Label)> = sources.into_iter().flat_map(|(other, found)| installs(game, other, found)).collect();
-    let used = game.edition_used();
-    let current =
-        entries.iter().position(|(entry, _)| matches!(entry, Entry::Use(false, edition) if edition.is_none() || *edition == used));
-    let current = current.unwrap_or_default();
-    entries.push((Entry::Pick, if picked { Label::Change } else { Label::Add }));
-    if picked {
-        entries.push((Entry::Forget, Label::Remove));
-    }
-    entries.push((Entry::Process, Label::Process));
+/// The menu in two groups: the game's (where it runs from, the program to attach to, its settings), then the engine in
+/// use's: an importing engine's (`import`: its source and its kind's name) import and removal of the one in use, else the
+/// trainer's choice and its release. Where the engine's group starts.
+pub fn entries(game: &Game, import: Option<(SourceId, Text)>) -> (Vec<Entry>, usize) {
+    let mut entries = vec![Entry::Source, Entry::Process];
     entries.extend(GAME_SETTINGS);
     let engine = entries.len();
     let imported = game.trainer_from().is_some_and(|from| from.record.is_none());
     match import {
         Some((source, name)) => {
-            entries.push((Entry::Import(source.clone()), Label::Import(name.clone())));
-            if imported {
-                entries.push((Entry::Unimport, Label::Unimport));
-            }
+            entries.push(Entry::Import(source, name));
+            entries.extend(imported.then_some(Entry::Unimport));
         }
         None => {
-            entries.push((Entry::Trainer, Label::Trainer));
-            if game.trainer_from().is_some() {
-                entries.push((Entry::OwnTrainer, Label::OwnTrainer));
-            }
-            if game.support != Support::NoTrainer {
-                entries.push((Entry::Version, Label::Version));
-            }
+            entries.push(Entry::Trainer);
+            entries.extend(game.trainer_from().map(|_| Entry::OwnTrainer));
+            entries.extend((game.support != Support::NoTrainer).then_some(Entry::Version));
         }
     }
-    (entries, current, engine)
+    (entries, engine)
 }
 
-/// `found`'s row, or one for each of its editions. A picked executable's says which file starts.
-fn installs(game: &Game, other: bool, found: &Found) -> Vec<(Entry, Label)> {
-    let label = |edition: Option<&Edition>| {
-        let name = edition.map_or("", Edition::name);
-        let label = |what: String| if name.is_empty() { what } else { format!("{what} {name}") };
-        match &found.install.origin {
+/// Where a game may run from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    /// The row of the list that has it: the title's copy of another launcher is a game of its own.
+    pub game: GameId,
+    /// The install that row does not use now.
+    pub other: bool,
+    /// By its file, where the install has several.
+    pub edition: Option<String>,
+    /// Its store as printed, else the file that starts, with the edition where that tells it apart.
+    pub name: String,
+    /// The store's mark, where we have one.
+    pub icon: Option<&'static str>,
+    /// The user's own executable.
+    pub own: bool,
+    pub current: bool,
+    pub folder: PathBuf,
+    /// The executables in `folder` that are named as its, the best first; they may be gone.
+    pub exes: Vec<PathBuf>,
+}
+
+impl Library {
+    /// Where `game` may run from: its title's install of each launcher, in the list's order, then the executable the user
+    /// picked. Each has a row for each of its editions.
+    pub fn sources(&self, game: &Game) -> Vec<Source> {
+        let here = |listed: &&Arc<Game>| listed.id == game.id || (listed.launcher_install().is_some() && same_title(game, listed));
+        let told = self.games.iter().filter(here).count() > 1;
+        let of = |listed: &Game, picked: bool| {
+            let both = [(false, &listed.install), (true, &listed.other)].into_iter();
+            let found = both.filter_map(|(other, found)| Some((other, found.as_ref()?)));
+            let mut found = found.filter(|(_, found)| found.install.origin.is_picked() == picked);
+            found.next().map_or_else(Vec::new, |(other, found)| installs(listed, other, found, told && !picked))
+        };
+        let mut sources: Vec<Source> = self.games.iter().filter(here).flat_map(|listed| of(listed, false)).collect();
+        for source in &mut sources {
+            source.current &= source.game == game.id;
+        }
+        sources.extend(of(game, true));
+        sources
+    }
+}
+
+/// By the catalog's title where both have one, else by a store id the catalog names or by name: a launcher's game no
+/// catalog knows has only that.
+fn same_title(a: &Game, b: &Game) -> bool {
+    let names = |record: &model::Game, game: &Game| {
+        let mut ids = game.launcher_install().into_iter().flat_map(store_ids);
+        ids.any(|id| record.store_ids.iter().any(|own| own.as_str().eq_ignore_ascii_case(id.as_str())))
+    };
+    let named = match (&a.record, &b.record) {
+        (Some(a), Some(b)) => return title(a) == title(b),
+        (Some(record), None) => names(record, b),
+        (None, Some(record)) => names(record, a),
+        (None, None) => false,
+    };
+    named || a.search.lines().next() == b.search.lines().next()
+}
+
+/// `found`'s row in `game`, or one for each of its editions. `told`: its edition tells it from the title's other games.
+fn installs(game: &Game, other: bool, found: &Found, told: bool) -> Vec<Source> {
+    let used = game.edition_used();
+    let row = |edition: Option<&Edition>| {
+        let file = edition.map(|edition| edition.file.clone());
+        let own = found.matches.first().and_then(|matched| game.part(&matched.record));
+        let record = edition.map(|edition| edition.record.as_ref()).or(own);
+        let (what, icon, exes) = match &found.install.origin {
             Origin::Picked(exe) => {
-                let own = edition.and_then(|edition| game.edition_exe(found, &edition.file)).map(|(exe, _)| exe);
-                Label::Exe(label(own.as_ref().unwrap_or(exe).file_name().unwrap_or_default().to_string_lossy().into_owned()))
+                let started = file.as_deref().and_then(|file| game.edition_exe(found, file)).map_or_else(|| exe.clone(), |(exe, _)| exe);
+                (started.file_name().unwrap_or_default().to_string_lossy().into_owned(), None, vec![started])
             }
             Origin::Launcher(own) => {
                 let matched = edition.and_then(|edition| found.matches.iter().find(|matched| matched.record == edition.record.id));
-                let launcher = matched.map_or_else(|| game.launcher(found), |matched| matched.via.as_ref());
-                Label::Store(label(launchers::store_name(launcher.unwrap_or(own).store())))
+                let launcher = matched.map_or_else(|| game.launcher(found), |matched| matched.via.as_ref()).unwrap_or(own).store();
+                let named = record.and_then(|record| record.exe.as_deref()).map(Path::new).filter(|exe| program(exe));
+                // The launcher's may start another of the install's games.
+                let start = found.install.exe.as_deref().filter(|_| edition.is_none()).map(Path::new);
+                let exes = named.into_iter().chain(start).map(|exe| found.install.location.join(exe)).collect();
+                (launchers::store_name(launcher), launchers::Store::of(launcher).map(|store| store.icon), exes)
             }
+        };
+        let name = record.filter(|_| told || edition.is_some()).and_then(|record| record.edition.as_deref());
+        Source {
+            game: game.id.clone(),
+            other,
+            name: name.map_or(what.clone(), |name| format!("{what} {name}")),
+            icon,
+            own: found.install.origin.is_picked(),
+            current: !other && (file.is_none() || file == used),
+            edition: file,
+            folder: found.install.location.clone(),
+            exes,
         }
     };
     let editions = game.editions(found);
-    if editions.is_empty() {
-        return vec![(Entry::Use(other, None), label(None))];
-    }
-    editions.iter().map(|edition| (Entry::Use(other, Some(edition.file.clone())), label(Some(edition)))).collect()
+    if editions.is_empty() { vec![row(None)] } else { editions.iter().map(|edition| row(Some(edition))).collect() }
 }
 
 pub use launchers::shortcut;
@@ -174,7 +209,7 @@ mod tests {
     use launchers::Found;
     use model::{Origin, Ref, SourceId, StoreId};
 
-    use super::{super::Game, Entry, GAME_SETTINGS, Label, entries};
+    use super::{super::Game, Entry, entries};
     use crate::library::{Choice, GameId, Support, Tab};
 
     fn id() -> Ref {
@@ -231,44 +266,10 @@ mod tests {
     }
 
     #[test]
-    fn the_launcher_comes_first_and_a_picked_exe_can_be_changed_or_removed() {
-        let steam = install(Origin::Launcher(StoreId::parse("steam:1").unwrap()));
-        let exe = install(Origin::Picked(r"C:\g\game.exe".into()));
-        let (only, current, engine) = entries(&game(steam.clone(), None), None);
-        let store = (Entry::Use(false, None), Label::Store("STEAM".into()));
-        let [overlay, hotkeys, hide] = GAME_SETTINGS;
-        assert_eq!(
-            (only, current, engine),
-            (
-                vec![
-                    store,
-                    (Entry::Pick, Label::Add),
-                    (Entry::Process, Label::Process),
-                    overlay,
-                    hotkeys,
-                    hide,
-                    (Entry::Trainer, Label::Trainer)
-                ],
-                0,
-                6
-            )
-        );
-        let (both, current, _) = entries(&game(exe, Some(steam)), None);
-        assert_eq!(current, 1);
-        assert_eq!(
-            both,
-            [
-                (Entry::Use(true, None), Label::Store("STEAM".into())),
-                (Entry::Use(false, None), Label::Exe("game.exe".into())),
-                (Entry::Pick, Label::Change),
-                (Entry::Forget, Label::Remove),
-                (Entry::Process, Label::Process),
-                (Entry::Overlay, Label::Overlay),
-                (Entry::Hotkeys, Label::Hotkeys),
-                (Entry::Hide, Label::Hide),
-                (Entry::Trainer, Label::Trainer)
-            ]
-        );
+    fn the_menu_has_where_the_game_runs_from_first_and_the_engines_group_last() {
+        let (rows, engine) = entries(&game(install(Origin::Launcher(StoreId::parse("steam:1").unwrap())), None), None);
+        assert_eq!(rows[..engine], [Entry::Source, Entry::Process, Entry::Overlay, Entry::Hotkeys, Entry::Hide]);
+        assert_eq!(rows[engine..], [Entry::Trainer]);
     }
 
     /// A gog game on the trainer of `record`, else an import.
@@ -289,24 +290,23 @@ mod tests {
 
     #[test]
     fn a_game_on_another_records_trainer_can_go_back_to_its_own() {
-        assert_eq!(entries(&using(Some("t:2")), None).0.last(), Some(&(Entry::OwnTrainer, Label::OwnTrainer)));
+        assert_eq!(entries(&using(Some("t:2")), None).0.last(), Some(&Entry::OwnTrainer));
     }
 
     #[test]
     fn an_importing_engine_offers_its_import_and_the_removal_of_the_one_in_use_and_no_releases() {
         let imported = Game { support: Support::NotChecked, ..using(None) };
         let tables = SourceId::new("tables").unwrap();
-        let kind = (tables.clone(), model::Text::Plain("Table".into()));
-        let (all, _, engine) = entries(&imported, Some(&kind));
-        let tail: Vec<Entry> = all.into_iter().skip(engine).map(|(entry, _)| entry).collect();
-        assert_eq!(tail, [Entry::Import(tables), Entry::Unimport]);
+        let kind = model::Text::Plain("Table".into());
+        let (all, engine) = entries(&imported, Some((tables.clone(), kind.clone())));
+        assert_eq!(all[engine..], [Entry::Import(tables, kind), Entry::Unimport]);
     }
 
     #[test]
     fn a_game_with_a_trainer_ends_the_menu_with_its_releases() {
         let mut ready = game(install(Origin::Launcher(StoreId::parse("gog:1").unwrap())), None);
-        assert!(entries(&ready, None).0.iter().all(|(entry, _)| *entry != Entry::Version));
+        assert!(!entries(&ready, None).0.contains(&Entry::Version));
         ready.support = Support::Ready;
-        assert_eq!(entries(&ready, None).0.last(), Some(&(Entry::Version, Label::Version)));
+        assert_eq!(entries(&ready, None).0.last(), Some(&Entry::Version));
     }
 }

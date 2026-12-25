@@ -12,8 +12,10 @@ use super::{
     command::{Ask, Command},
     found,
     registry::{self, LOCAL_MACHINE, UNINSTALL, View},
+    store::{Store, store},
 };
 
+pub const STORE: Store = store!("rockstar", "ROCKSTAR");
 const LAUNCHER: &str = "Launcher.exe";
 
 /// The Rockstar Games Launcher's folder from its registry entry, when its launcher is there.

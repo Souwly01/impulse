@@ -2,7 +2,12 @@ use std::path::PathBuf;
 
 use model::{Game, Install};
 
-use super::found;
+use super::{
+    found,
+    store::{Store, store},
+};
+
+pub const STORE: Store = store!("origin", "EA");
 
 // EA's installer leaves `__Installer\installerdata.xml` in every game it installs.
 pub(crate) fn install_folders(locations: &[(String, PathBuf)]) -> Vec<PathBuf> {

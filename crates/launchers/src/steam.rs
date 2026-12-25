@@ -16,8 +16,10 @@ use super::{
     command::{Ask, Command, passed, plain},
     found,
     registry::{CURRENT_USER, LOCAL_MACHINE, View, value},
+    store::{Store, store},
 };
 
+pub const STORE: Store = store!("steam", "STEAM");
 const FULLY_INSTALLED: u32 = 4;
 const CLIENT: &str = "steam.exe";
 // Serves plain and hashed asset paths alike; the older cloudflare host 404s for hashed ones.

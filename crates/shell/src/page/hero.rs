@@ -21,7 +21,7 @@ use tweak_ui::{
 use super::{list::toggle_hidden, owners::Owners};
 use crate::{
     hotkeys::Hotkeys,
-    library::{GamePicker, Library, LibraryEvent, pick_source, source_options, version_rows},
+    library::{GamePicker, Library, LibraryEvent, SourcePick, pick_entry, pick_source, source_items, source_options, version_rows},
     overlay::{InGame, Layer, modes, overlay_hotkey},
     run::{Ask, RunEvent, Runs, process_items, run_button},
     settings::Settings,
@@ -104,10 +104,10 @@ impl Hero {
         let items = move |cx: &App| {
             let stores = game.stores.iter().map(|(store, link)| {
                 let link = link.clone();
-                let item = Item::new(tf(cx, key::PAGE_GET_ON, &[("store", Arg::Str(store))])).icon(Icon::External.path());
+                let item = Item::new(tf(cx, key::PAGE_GET_ON, &[("store", Arg::Str(store.name))])).icon(store.icon);
                 item.on_pick(move |_, cx| cx.open_url(&link))
             });
-            let manual = Item::new(t(cx, key::PAGE_ADD_MANUALLY)).icon(Icon::FilePlus.path());
+            let manual = Item::new(t(cx, key::PAGE_ADD_MANUALLY)).icon(Icon::FilePlus.path()).rule();
             let manual = manual.when_some(game.record_id().cloned(), |item, record| {
                 item.on_pick_in(&picker, move |picker, window, cx| picker.add_to(record.clone(), window, cx))
             });
@@ -212,16 +212,16 @@ impl Hero {
         let Some(game) = library.opened() else { return Vec::new() };
         let profile = self.trainers.read(cx).game_profile(&game.id);
         let source = source_options(library, game, self.runs.read(cx).holds(&game.id));
-        let (current, engine) = (source.current, source.engine);
+        let engine = source.engine;
         let engines = library.engines(cx);
         let engine_name = engines.list().iter().find(|(on, _)| Some(&on.id) == game.engine.as_ref()).map(|(on, _)| said(cx, &on.name));
         let row = |(at, (entry, caption, icon)): (usize, (Entry, SharedString, &'static str))| {
             let item = Item::new(caption)
                 .icon(icon)
                 .when(at == 0, |item| item.group(t(cx, key::PAGE_MENU_GAME)))
-                .when_some(engine_name.clone().filter(|_| engine == Some(at)), Item::group)
-                .when(current == Some(at), |item| item.current(true));
+                .when_some(engine_name.clone().filter(|_| engine == Some(at)), Item::group);
             match entry {
+                Entry::Source => self.source(item, game, view, cx),
                 Entry::Version => self.version(item, game, view, cx),
                 Entry::Process => self.process(item, game, view, cx),
                 Entry::Overlay => self.overlay(item, game, profile.overlay(), view, cx),
@@ -241,8 +241,15 @@ impl Hero {
         }
         match entry {
             Entry::Hide => toggle_hidden(&self.library, &self.trainers, id, window, cx),
-            entry => pick_source(&self.library, &self.picker, id.clone(), entry.clone(), window, cx),
+            entry => pick_entry(&self.library, &self.picker, id.clone(), entry.clone(), window, cx),
         }
+    }
+
+    /// Where the game runs from, beside `item`.
+    fn source(&self, item: Item, game: &Game, view: &WeakEntity<Self>, cx: &App) -> Item {
+        let run = |pick: SourcePick| while_open(game, view, move |hero, id, _, cx| pick_source(&hero.library, id, pick.clone(), cx));
+        let (rows, used) = source_items(self.library.read(cx), game, run, cx);
+        item.branch(rows).when_some(used, Item::meta)
     }
 
     /// The trainer's releases beside `item`.
@@ -291,19 +298,31 @@ impl Hero {
     }
 }
 
-/// `item`, whose pick is `act` while `game`, whose menu it is in, is still the one open.
+/// `item`, whose pick is `act` (`while_open`).
 fn picks(
     item: Item,
     game: &Game,
     view: &WeakEntity<Hero>,
     act: impl Fn(&mut Hero, &GameId, &mut Window, &mut Context<Hero>) + 'static,
 ) -> Item {
-    let id = game.id.clone();
-    item.on_pick_in(view, move |hero, window, cx| {
-        if hero.library.read(cx).open_id() == Some(&id) {
-            act(hero, &id, window, cx);
-        }
-    })
+    item.on_pick(while_open(game, view, act))
+}
+
+/// `act` while `game`, whose menu it is in, is still the one open.
+fn while_open(
+    game: &Game,
+    view: &WeakEntity<Hero>,
+    act: impl Fn(&mut Hero, &GameId, &mut Window, &mut Context<Hero>) + 'static,
+) -> impl Fn(&mut Window, &mut App) + 'static {
+    let (id, view) = (game.id.clone(), view.clone());
+    move |window, cx| {
+        view.update(cx, |hero, cx| {
+            if hero.library.read(cx).open_id() == Some(&id) {
+                act(hero, &id, window, cx);
+            }
+        })
+        .ok();
+    }
 }
 
 /// What a setting of the game's own comes to: `inherited` from the app's.

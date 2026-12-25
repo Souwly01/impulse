@@ -5,10 +5,12 @@ use model::{AppKind, Art, Image, Install};
 
 use super::{
     command::{Ask, Command},
-    found, inside,
+    found, inside, percent,
     registry::{self, LOCAL_MACHINE, View},
+    store::{Store, store},
 };
 
+pub const STORE: Store = store!("gog", "GOG");
 /// The route of a game's page in Galaxy.
 pub const PAGE: &str = "goggalaxy://openGameView/";
 const CLIENT: &str = "GalaxyClient.exe";
@@ -34,6 +36,11 @@ pub fn command(ask: &Ask, launcher: Option<PathBuf>) -> Result<Option<Command>> 
 
 pub fn page(id: &str) -> Option<String> {
     valid_id(id).then(|| format!("{PAGE}{id}"))
+}
+
+/// The site's search: a game's web page is by a slug only GOG knows. Without a language the site drops the query.
+pub fn search(name: &str) -> String {
+    format!("https://www.gog.com/en/games?query={}", percent(name))
 }
 
 fn relative_exe(location: &Path, raw: &str) -> Option<String> {

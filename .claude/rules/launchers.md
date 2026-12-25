@@ -10,7 +10,7 @@ The installed games, from each launcher's own records, and the start of a game.
 ## Invariants
 - Launchers' files and registry are only read. Discovery works without a catalog; only what a catalog alone can name (EA, standalone, packages outside Gaming Services) waits for one.
 - Nothing a shell parses: a launcher runs by its absolute path from its registry key through `ShellExecuteW`, arguments apart. Only plain ids reach a URI or an argument (a `steam://` URI takes only a number; Epic's id is percent-encoded); a bad id is an error, never a launch.
-- `store_links` takes links from a remote catalog: a store app's route only while Windows has a handler for its scheme, else an `https://` page on a known store host; never another scheme, route or host, nor odd characters.
+- `store_links` takes links from a remote catalog: a store app's route only while Windows has a handler for its scheme, else an `https://` page on a known store host; never another scheme, route or host, nor odd characters. GOG without Galaxy gets our own search link, of the encoded name.
 - The trainer's start arguments are remote text: a control character in ones a command line gets is an error; each store takes them its own way (its module's `command`; `start.rs`' tests hold each), never through a shell.
 - A standalone launcher file is the catalog's: never run. EA and standalone games are not started.
 - Every `Match` is made by `matched` (the build as Wand reads each kind) and every `Found` install goes through `settled` (`with_final_path`: the location's final path among its `alternates`; and its anti-cheat read).
@@ -30,7 +30,9 @@ The installed games, from each launcher's own records, and the start of a game.
 ## Decisions
 - Installs match Wand's: one launcher install per game, of the store id its record lists first; Wand's installed gate (no build from the version file, not one), but a package's file that is there and refuses reading (a protected Xbox folder) is one, its build unknown. Unlike Wand, a record naming no version file is one, since another release's trainer may serve it.
 - Steam starts with the launch option its app record describes as without anti-cheat, when there is one.
-- A new launcher is one module: `apps()`, added to `discover` (to `probe` when it needs a catalog) through `timed`, as a slow scan shows in the debug log; `command()`, added to `start::store`, when its games start; `page()`, added to `store::page`, when it shows one.
+- A new launcher is one module: `STORE` (its name and mark), listed in `store::STORES`; `apps()`, added to `discover` (to `probe` when it needs a catalog) through `timed`, as a slow scan shows in the debug log; `command()`, added to `start::store`, when its games start; `page()`, added to `store::page`, when it shows one.
+- GOG's search page, not the game's: its web page is by a slug the catalog does not name.
+- Store marks are Simple Icons' (CC0), never taken from another app.
 - An `Install`'s label is only what the launcher records (Rockstar records none); a folder's name is a fallback of whoever shows it.
 - Installs at one location are one `Found`, the first launcher's in `discover`'s order: its id anchors every title there. Its missing art and its folders come from the others there (Epic's Ubisoft games); a record found through another one there that starts games starts through it (`Match::via`), as Wand's install of it would: the trainer's start arguments are for it.
 - An Xbox family is a game when one of its packages is a Gaming Services one, but for a DLC, each a package of its own (its `MicrosoftGame.config` names a `MainPackageDependency`); a Steam app of an unknown type is a game: a wrong `Extra` hides a game.

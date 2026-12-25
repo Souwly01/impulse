@@ -34,6 +34,7 @@ The app's logic without GPUI: what `shell`'s entities hold and decide, and the f
 ## Decisions
 - A physical install can hold multiple titles, even with one version file. Only collection members scope the install key by source and title, never by trainer rank. A missing catalog must not merge their state.
 - A title's editions in one install (`library::edition`) are one row, each known by its version file, not its record: a newer record keeps its choices. Which is in use is saved only once the user picks; until then all is as with one game, the process search too. The user's own executable goes before it, and one gone from the install lends its choices to no other.
+- Game source (`Library::sources`) lists what the scan found, never a store's link: any launcher's install shows there with no catalog, one title by name then.
 - State under an older key follows its relocated pick before its catalog row, through the loaded owners: a versioned step would hide every other file from an older build, `disk::VERSION` being one.
 - An install's state moves to its new folder only on a scan's evidence (`installs::moved`: the kept install's folder gone from a parent still there, one new install of its app), never because the list lacks a row: an unplugged drive, an unreadable library or a second copy look the same in the list.
 - The program the user chose to attach to is a file name per edition (`selection.json`), and goes over the target of every trainer of the game, in any folder: what a launcher starts may lie outside the install, and move.

@@ -89,6 +89,16 @@ impl Game {
     pub(super) fn trainer_ids(&self) -> impl Iterator<Item = &Ref> {
         self.tabs.iter().flat_map(Tab::choices).map(Choice::names)
     }
+
+    /// Whether it uses a trainer for none of its launcher's records while its own has a live one: likely chosen by
+    /// mistake (#123). The user's own executable may be any store's.
+    pub fn misses_own_trainer(&self) -> bool {
+        let own = self.record.as_ref().and_then(|record| record.trainer.as_ref()).filter(|own| !own.retired);
+        let (Some(from), Some(found), Some(own)) = (self.trainer_from(), &self.install, own) else { return false };
+        let another = from.offer.engine == own.engine && from.offer.id != own.id;
+        let elsewhere = from.record.as_ref().is_some_and(|record| found.matches.iter().all(|matched| matched.record != *record));
+        another && elsewhere && !found.install.origin.is_picked()
+    }
 }
 
 enum Listed<'a> {

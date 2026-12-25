@@ -34,6 +34,12 @@ fn held(install: &Install, matched: &Match) -> bool {
     matched.build.is_some() || !install.origin.is_picked()
 }
 
+/// Whether `file`, which remote data names, is a program inside its install: it is started or shown at a user's press only.
+pub(super) fn program(file: &Path) -> bool {
+    file.extension().is_some_and(|kind| kind.eq_ignore_ascii_case("exe"))
+        && file.components().all(|part| matches!(part, Component::Normal(_)))
+}
+
 impl Library {
     /// The game just added as `id` is the edition its executable runs; what it had from before is that of the file it is
     /// named by. `false`: it is one game.
@@ -79,6 +85,11 @@ impl Game {
         }
         self.picked = Some(picked.into());
         self.judge();
+    }
+
+    /// Its record or one of its editions', by id.
+    pub(super) fn part(&self, id: &Ref) -> Option<&model::Game> {
+        self.record.iter().chain(&self.parts).map(Arc::as_ref).find(|record| record.id == *id)
     }
 
     /// `found`'s editions by name, the best match of each; none when it is one game.
@@ -164,9 +175,7 @@ impl Game {
         let editions = self.editions(found);
         let edition = editions.iter().find(|edition| edition.file == file && file != picked)?;
         let own = Path::new(edition.record.exe.as_deref()?);
-        // Remote data names it: a program inside the install only, and only for a user's click on its name.
-        let inside = own.components().all(|part| matches!(part, Component::Normal(_)));
-        let runs = editions.iter().any(|edition| edition.file == picked) && file.ends_with(".exe") && inside;
+        let runs = editions.iter().any(|edition| edition.file == picked) && program(own);
         runs.then(|| (found.install.location.join(own), edition.record.id.clone()))
     }
 

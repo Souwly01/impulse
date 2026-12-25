@@ -4,8 +4,8 @@ use client::library::{Game, Support};
 use gpui_kit::{AnyElement, App, Div, IntoElement, SharedString, component::h_flex, div, prelude::*, relative};
 use i18n::Arg;
 use tweak_ui::{
-    Text, tokens,
-    widgets::{icon, text},
+    Role, Text, tokens,
+    widgets::{badge, icon, text},
 };
 
 use super::Trainers;
@@ -70,7 +70,11 @@ fn meta(trainers: &Trainers, game: &Game, cx: &App) -> impl IntoElement {
         .child(slash())
         .child(text(Text::Meta, store, cx))
         .when_some(game.trainer_from(), |meta, from| {
-            meta.child(slash()).child(text(Text::Meta, tf(cx, key::TRAINER_FROM, &[("store", Arg::Str(&from.name))]), cx))
+            let from = tf(cx, key::TRAINER_FROM, &[("store", Arg::Str(&from.name))]);
+            meta.child(slash()).child(match game.misses_own_trainer() {
+                true => badge(from, Role::Warning).small().outline(Some(Icon::Warn.path())).into_any_element(),
+                false => text(Text::Meta, from, cx).into_any_element(),
+            })
         })
         .when(profile.sessions > 0, |meta| {
             let sessions = tf(cx, key::TRAINER_SESSIONS, &[("count", Arg::Num(profile.sessions as f64))]);

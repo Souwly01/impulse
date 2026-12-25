@@ -10,8 +10,10 @@ use super::{
     command::{Ask, Command},
     found,
     registry::{self, Key, LOCAL_MACHINE, UNINSTALL, View},
+    store::{Store, store},
 };
 
+pub const STORE: Store = store!("uplay", "UBISOFT");
 const INSTALLS: &str = r"SOFTWARE\Ubisoft\Launcher\Installs";
 const LAUNCHER: &str = "UbisoftGameLauncher.exe";
 

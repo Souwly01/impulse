@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use client::library::store_icon;
 use gpui_kit::{AssetSource, Result, SharedString, assets::Assets as KitAssets};
 
 macro_rules! icons {
@@ -129,12 +130,12 @@ icons! {
     }
 }
 
-/// Impulse's icons, then the kit's icons for stock components.
+/// Impulse's icons and the stores' marks, then the kit's icons for stock components.
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        match bundled(path) {
+        match bundled(path).or_else(|| store_icon(path)) {
             Some(bytes) => Ok(Some(Cow::Borrowed(bytes))),
             None => KitAssets.load(path),
         }
